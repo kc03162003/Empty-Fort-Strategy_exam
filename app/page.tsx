@@ -28,6 +28,7 @@ import {
   Target,
   Timer,
   Trophy,
+  Users,
   Volume2,
   VolumeX,
   X,
@@ -41,7 +42,8 @@ type Screen =
   | 'review'
   | 'game'
   | 'result'
-  | 'certificate';
+  | 'certificate'
+  | 'collection';
 type Kind = 'fact' | 'inference' | 'unknown';
 type ReviewQuestion = { id: string; q: string; opts: string[]; a: number; explain: string };
 type Mission = {
@@ -65,6 +67,58 @@ type Mission = {
   structureAnswer: number;
   structureExplain: string;
 };
+
+const collectionKey = 'learning-city-npc-collection';
+const cityNpcs = [
+  {id:1,name:'墨墨館長',role:'故事圖書館館長',personality:'沉穩溫柔、喜歡傾聽',talent:'把複雜知識整理成清楚的故事'},
+  {id:2,name:'字芽奶奶',role:'自然溫室照護員',personality:'親切樂觀、耐心十足',talent:'讓新學會的字詞像花朵一樣發芽'},
+  {id:3,name:'阿句師傅',role:'句子工坊技師',personality:'豪爽可靠、重視步驟',talent:'修好不通順的句子齒輪'},
+  {id:4,name:'小喻',role:'城市甜點創作者',personality:'活潑細心、點子很多',talent:'用生活例子做出好懂的比喻蛋糕'},
+  {id:5,name:'成叔',role:'字詞市場攤車主人',personality:'幽默熱情、樂於分享',talent:'收藏成語並解說適合使用的情境'},
+  {id:6,name:'順順郵差',role:'學習城市郵差',personality:'積極守信、方向感佳',talent:'把任務提示準時送到每個街區'},
+  {id:7,name:'探探',role:'偵探巷小偵探',personality:'好奇敏銳、不輕易放棄',talent:'從線索中找出關鍵證據'},
+  {id:8,name:'心心醫師',role:'學習能量醫師',personality:'溫柔冷靜、善於鼓勵',talent:'幫助居民整理情緒並恢復挑戰勇氣'},
+  {id:9,name:'阿觀爺爺',role:'觀景臺觀察家',personality:'博學從容、觀察入微',talent:'從不同角度發現資料中的規律'},
+  {id:10,name:'聲聲',role:'城市廣播主持人',personality:'開朗大方、聲音有活力',talent:'用清楚語調分享學習消息'},
+  {id:11,name:'點點交通員',role:'城市路線引導員',personality:'俐落守序、樂於助人',talent:'用座標與方向規劃最安全的路線'},
+  {id:12,name:'問問記者',role:'學習新聞記者',personality:'主動好奇、講求證據',talent:'提出好問題並查證消息來源'},
+  {id:13,name:'小策',role:'任務策略顧問',personality:'冷靜機靈、擅長規劃',talent:'把大任務拆成可以完成的小步驟'},
+  {id:14,name:'圖圖設計師',role:'城市視覺設計師',personality:'富想像力、講究細節',talent:'把資訊變成容易閱讀的圖表'},
+  {id:15,name:'量量裁縫',role:'字詞市場裁縫',personality:'精準耐心、追求合身',talent:'熟練使用各種長度與比例'},
+  {id:16,name:'分分麵包師',role:'城市麵包坊師傅',personality:'慷慨踏實、喜歡合作',talent:'把材料公平分配成香噴噴的麵包'},
+  {id:17,name:'芽芽研究員',role:'自然溫室研究員',personality:'溫和好奇、熱愛實驗',talent:'記錄植物成長與環境變化'},
+  {id:18,name:'昔昔修復師',role:'時光博物館修復師',personality:'沉著細膩、珍惜記憶',talent:'修復古老物件並重現歷史線索'},
+  {id:19,name:'方位船長',role:'城市探索船長',personality:'勇敢爽朗、方向感敏銳',talent:'用方位和地圖帶領居民探險'},
+  {id:20,name:'咔啦博士',role:'扭蛋研究所博士',personality:'古怪可愛、發明力旺盛',talent:'把記憶光點製成城市公仔扭蛋'},
+];
+function readCollection() {
+  try {
+    const ids: number[] = JSON.parse(localStorage.getItem(collectionKey) || '[]');
+    return [...new Set(ids.filter((id) => Number.isInteger(id) && id >= 1 && id <= 20))];
+  } catch {
+    return [] as number[];
+  }
+}
+function saveNpc(id: number) {
+  const old = readCollection();
+  localStorage.setItem(collectionKey, JSON.stringify([...old, id]));
+}
+function NpcFigure({ npc }: { npc: (typeof cityNpcs)[number] }) {
+  const panel = (npc.id - 1) % 10;
+  const col = panel % 5;
+  const row = Math.floor(panel / 5);
+  return (
+    <div
+      className="city-npc-figure"
+      role="img"
+      aria-label={`${npc.name}公仔`}
+      style={{
+        backgroundImage: `url('./game-assets/${npc.id <= 10 ? 'npc-figurines-01-10' : 'npc-figurines-11-20'}.png')`,
+        backgroundPosition: `${col * 25}% ${row * 100}%`,
+      }}
+    />
+  );
+}
 
 const missions: Mission[] = [
   {
@@ -553,6 +607,10 @@ export default function Home() {
     [hintOrder, setHintOrder] = useState<number[]>([0, 1, 2, 3]),
     [hintAnimating, setHintAnimating] = useState(false),
     [reviewPoint, setReviewPoint] = useState(0),
+    [collectionCount, setCollectionCount] = useState(0),
+    [gachaPrize, setGachaPrize] = useState<(typeof cityNpcs)[number] | null>(null),
+    [gachaSpinning, setGachaSpinning] = useState(false),
+    [gachaDrawn, setGachaDrawn] = useState(false),
     [sound, setSound] = useState(true);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const playSfx = (file: string, volume = 0.42) => {
@@ -570,6 +628,7 @@ export default function Home() {
         setCompleted(d.completed ?? []);
       } catch {}
     const preview = new URLSearchParams(window.location.search).get('preview');
+    setCollectionCount(readCollection().length);
     if (preview === 'certificate') {
       setName('西城小軍師');
       setCompleted([0, 1, 2, 3]);
@@ -588,6 +647,8 @@ export default function Home() {
       setWrong(false);
       setOptionOrder(shuffleIndexes(4));
       setScreen('mission');
+    } else if (preview === 'collection') {
+      setScreen('collection');
     } else if (preview === 'puzzle') {
       setName('拼圖測試員');
       setCompleted([0, 1, 2, 3]);
@@ -626,6 +687,7 @@ export default function Home() {
       game: 'Sorting_the_Jade_Tiles.mp3',
       result: 'Returning_Home_in_Gold.mp3',
       certificate: 'Golden_Ink_on_Silk.mp3',
+      collection: 'Capsule_of_Fortune.mp3',
     };
     audioRef.current?.pause();
     const audio = new Audio(`./sound/${tracks[screen]}`);
@@ -635,6 +697,10 @@ export default function Home() {
     if (sound) void audio.play().catch(() => {});
     return () => audio.pause();
   }, [screen, active, sound]);
+  useEffect(() => {
+    if (screen === 'home' || screen === 'collection' || screen === 'certificate')
+      setCollectionCount(readCollection().length);
+  }, [screen]);
   useEffect(() => {
     if (screen !== 'game' || !puzzleStarted || puzzleDone) return;
     const timer = window.setInterval(
@@ -872,6 +938,20 @@ export default function Home() {
       if (!assistedBoards.length) setHintAnimating(false);
     }, 750);
   };
+  const drawGacha = () => {
+    if (gachaDrawn || gachaSpinning) return;
+    setGachaSpinning(true);
+    playSfx('gacha-spin.mp3', 0.55);
+    window.setTimeout(() => {
+      const next = cityNpcs[Math.floor(Math.random() * cityNpcs.length)];
+      saveNpc(next.id);
+      setGachaPrize(next);
+      setCollectionCount(readCollection().length);
+      setGachaSpinning(false);
+      setGachaDrawn(true);
+      playSfx('gacha-prize.mp3', 0.65);
+    }, 1800);
+  };
   return (
     <main className="min-h-screen text-[#26352d]">
       <header className="sticky top-0 z-40 border-b border-[#d8e0cf] bg-[#fffdf7]/92 backdrop-blur-xl no-print">
@@ -921,6 +1001,11 @@ export default function Home() {
             <p className="mt-6 max-w-xl text-lg leading-8 text-[#56675f]">
               十五萬魏軍正逼近西城，城中卻只剩二千五百名士兵。蒐集軍情、辨認證據，走進孔明與司馬懿的心理交鋒。
             </p>
+            <button className="home-collection-btn" onClick={() => setScreen('collection')}>
+              <Users size={21} />
+              <span>居民收藏館</span>
+              <b>{collectionCount}/20</b>
+            </button>
             <div className="mt-8 grid max-w-xl grid-cols-4 gap-3">
               {[
                 ['4', '故事任務'],
@@ -1616,8 +1701,79 @@ export default function Home() {
               </div>
             </div>
           </article>
+          <section className="city-gacha no-print" aria-labelledby="city-gacha-title">
+            <div className="city-gacha-copy">
+              <small>完成西城任務的特別獎勵</small>
+              <h2 id="city-gacha-title">學習城市・居民公仔扭蛋</h2>
+              <p>轉動一次扭蛋機，讓一位學習城市居民加入你的跨遊戲收藏。</p>
+            </div>
+            <div className={`city-gacha-machine ${gachaSpinning ? 'spinning' : ''} ${gachaPrize ? 'opened' : ''}`}>
+              <img src="./game-assets/learning-city-gacha-machine.png" alt="學習城市居民公仔扭蛋機" />
+              <b>{gachaSpinning ? '扭蛋轉動中…' : gachaPrize ? '居民公仔出現了！' : '按下按鈕轉一次'}</b>
+            </div>
+            {!gachaDrawn && (
+              <button className="primary-btn city-gacha-handle" onClick={drawGacha} disabled={gachaSpinning}>
+                <Sparkles /> {gachaSpinning ? '正在轉動扭蛋…' : '轉動居民扭蛋（一次）'}
+              </button>
+            )}
+            {gachaPrize && (
+              <div className="city-npc-reveal">
+                <NpcFigure npc={gachaPrize} />
+                <div>
+                  <small>NPC {String(gachaPrize.id).padStart(2, '0')}</small>
+                  <h3>{gachaPrize.name}</h3>
+                  <b>{gachaPrize.role}</b>
+                  <dl>
+                    <dt>個性</dt><dd>{gachaPrize.personality}</dd>
+                    <dt>專長</dt><dd>{gachaPrize.talent}</dd>
+                  </dl>
+                  <p>公仔已加入<button className="collection-text-link" onClick={() => setScreen('collection')}>居民收藏</button>！</p>
+                </div>
+              </div>
+            )}
+          </section>
         </section>
       )}
+      {screen === 'collection' && (
+        <Collection ownedIds={readCollection()} back={() => setScreen('home')} />
+      )}
     </main>
+  );
+}
+
+function Collection({ ownedIds, back }: { ownedIds: number[]; back: () => void }) {
+  const owned = new Set(ownedIds);
+  return (
+    <section className="city-collection">
+      <div className="city-collection-nav">
+        <button className="back-btn" onClick={back}><ArrowLeft /> 回到空城計・西城情報局</button>
+      </div>
+      <div className="city-collection-head">
+        <div>
+          <small>兩款遊戲共用收藏・同一台裝置會自動保存</small>
+          <h1>居民收藏館</h1>
+          <p>已收藏 <b>{owned.size}/20</b> 位居民</p>
+        </div>
+        <span aria-hidden="true">🏛️</span>
+      </div>
+      <div className="city-npc-grid">
+        {cityNpcs.map((npc) => owned.has(npc.id) ? (
+          <article className="city-npc-card" key={npc.id}>
+            <NpcFigure npc={npc} />
+            <small>NPC {String(npc.id).padStart(2, '0')}</small>
+            <h3>{npc.name}</h3>
+            <b>{npc.role}</b>
+            <p>{npc.personality}</p>
+          </article>
+        ) : (
+          <article className="city-npc-card city-npc-locked" key={npc.id}>
+            <div className="city-locked-silhouette" aria-label="尚未取得的居民">🔒</div>
+            <small>NPC {String(npc.id).padStart(2, '0')}</small>
+            <h3>尚未相遇</h3>
+            <p>繼續闖關，期待與這位居民相遇！</p>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }
