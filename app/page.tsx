@@ -69,6 +69,7 @@ type Mission = {
 };
 
 const collectionKey = 'learning-city-npc-collection';
+const deviceRewardKey = 'empty-fort-device-clear-reward-v1';
 const cityNpcs = [
   {id:1,name:'墨墨館長',role:'故事圖書館館長',personality:'沉穩溫柔、喜歡傾聽',talent:'把複雜知識整理成清楚的故事'},
   {id:2,name:'字芽奶奶',role:'自然溫室照護員',personality:'親切樂觀、耐心十足',talent:'讓新學會的字詞像花朵一樣發芽'},
@@ -102,6 +103,22 @@ function readCollection() {
 function saveNpc(id: number) {
   const old = readCollection();
   localStorage.setItem(collectionKey, JSON.stringify([...old, id]));
+}
+type DeviceReward = { completed: boolean; drawn: boolean; npcId: number | null };
+function readDeviceReward(): DeviceReward {
+  try {
+    const value = JSON.parse(localStorage.getItem(deviceRewardKey) || 'null');
+    if (value && value.completed === true)
+      return {
+        completed: true,
+        drawn: value.drawn === true,
+        npcId: Number.isInteger(value.npcId) ? value.npcId : null,
+      };
+  } catch {}
+  return { completed: false, drawn: false, npcId: null };
+}
+function saveDeviceReward(value: DeviceReward) {
+  localStorage.setItem(deviceRewardKey, JSON.stringify(value));
 }
 function NpcFigure({ npc }: { npc: (typeof cityNpcs)[number] }) {
   const panel = (npc.id - 1) % 10;
@@ -611,6 +628,7 @@ export default function Home() {
     [gachaPrize, setGachaPrize] = useState<(typeof cityNpcs)[number] | null>(null),
     [gachaSpinning, setGachaSpinning] = useState(false),
     [gachaDrawn, setGachaDrawn] = useState(false),
+    [deviceCompleted, setDeviceCompleted] = useState(false),
     [sound, setSound] = useState(true);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const playSfx = (file: string, volume = 0.42) => {
@@ -629,6 +647,11 @@ export default function Home() {
       } catch {}
     const preview = new URLSearchParams(window.location.search).get('preview');
     setCollectionCount(readCollection().length);
+    const reward = readDeviceReward();
+    setDeviceCompleted(reward.completed);
+    setGachaDrawn(reward.drawn);
+    if (reward.drawn && reward.npcId)
+      setGachaPrize(cityNpcs.find((npc) => npc.id === reward.npcId) ?? null);
     if (preview === 'certificate') {
       setName('西城小軍師');
       setCompleted([0, 1, 2, 3]);
@@ -939,18 +962,27 @@ export default function Home() {
     }, 750);
   };
   const drawGacha = () => {
-    if (gachaDrawn || gachaSpinning) return;
+    if (!deviceCompleted || gachaDrawn || gachaSpinning) return;
     setGachaSpinning(true);
     playSfx('gacha-spin.mp3', 0.55);
     window.setTimeout(() => {
       const next = cityNpcs[Math.floor(Math.random() * cityNpcs.length)];
       saveNpc(next.id);
+      saveDeviceReward({ completed: true, drawn: true, npcId: next.id });
       setGachaPrize(next);
       setCollectionCount(readCollection().length);
       setGachaSpinning(false);
       setGachaDrawn(true);
       playSfx('gacha-prize.mp3', 0.65);
     }, 1800);
+  };
+  const completeRun = () => {
+    const reward = readDeviceReward();
+    if (!reward.completed) {
+      saveDeviceReward({ completed: true, drawn: false, npcId: null });
+      setDeviceCompleted(true);
+    }
+    setScreen('result');
   };
   return (
     <main className="min-h-screen text-[#26352d]">
@@ -1578,7 +1610,7 @@ export default function Home() {
                       '孔明從容彈琴，以鎮定表現強化城內有埋伏的假象。',
                     ][reviewPoint]}
                   </div>
-                  <button onClick={() => setScreen('result')} className="primary-btn w-full">查看闖關成果 <ArrowRight /></button>
+                  <button onClick={completeRun} className="primary-btn w-full">查看闖關成果 <ArrowRight /></button>
                 </>
               )}
             </aside>
@@ -1705,16 +1737,22 @@ export default function Home() {
             <div className="city-gacha-copy">
               <small>完成西城任務的特別獎勵</small>
               <h2 id="city-gacha-title">學習城市・居民公仔扭蛋</h2>
-              <p>轉動一次扭蛋機，讓一位學習城市居民加入你的跨遊戲收藏。</p>
+              <p>每台裝置完成闖關後只有一次扭蛋機會；重新整理或再次進入都不會重置。</p>
             </div>
             <div className={`city-gacha-machine ${gachaSpinning ? 'spinning' : ''} ${gachaPrize ? 'opened' : ''}`}>
               <img src="./game-assets/learning-city-gacha-machine.png" alt="學習城市居民公仔扭蛋機" />
-              <b>{gachaSpinning ? '扭蛋轉動中…' : gachaPrize ? '居民公仔出現了！' : '按下按鈕轉一次'}</b>
+              <b>{gachaSpinning ? '扭蛋轉動中…' : gachaPrize ? '本裝置已領取公仔' : deviceCompleted ? '唯一一次抽取機會' : '完成完整闖關後開放'}</b>
             </div>
-            {!gachaDrawn && (
+            {deviceCompleted && !gachaDrawn && (
               <button className="primary-btn city-gacha-handle" onClick={drawGacha} disabled={gachaSpinning}>
                 <Sparkles /> {gachaSpinning ? '正在轉動扭蛋…' : '轉動居民扭蛋（一次）'}
               </button>
+            )}
+            {!deviceCompleted && (
+              <div className="city-gacha-status">請從首頁完成四幕任務、軍師總考驗與空城拼圖，即可取得一次抽取機會。</div>
+            )}
+            {deviceCompleted && gachaDrawn && (
+              <div className="city-gacha-status claimed">本裝置的通關扭蛋機會已使用，抽取紀錄會永久保留。</div>
             )}
             {gachaPrize && (
               <div className="city-npc-reveal">

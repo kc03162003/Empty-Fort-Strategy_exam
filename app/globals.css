@@ -244,6 +244,7 @@
 @keyframes cityMachineShake{25%{transform:translateX(-6px) rotate(-1.5deg)}75%{transform:translateX(6px) rotate(1.5deg)}}@keyframes cityMachineGlow{50%{transform:scale(1.04);filter:drop-shadow(0 0 24px #f3ce61)}}@keyframes cityRevealPop{from{opacity:0;transform:scale(.45) rotate(-4deg)}}
 @media(max-width:820px){.city-npc-grid{grid-template-columns:repeat(2,1fr)}.city-npc-reveal{grid-template-columns:1fr;text-align:center}.city-npc-reveal dl{text-align:left}.city-npc-figure{height:260px}.city-collection-head>span{font-size:50px}}
 @media(max-width:520px){.city-npc-grid{grid-template-columns:1fr}.city-collection-head{padding:20px}.city-collection-head h1{font-size:30px}.city-collection-head>span{display:none}.city-gacha{padding:22px 15px}.city-npc-card .city-npc-figure{height:260px}}
+.city-gacha-status{max-width:650px;margin:12px auto 0;padding:11px 15px;border:1px solid #cfb77b;border-radius:13px;background:#fff7da;color:#725c31;font-weight:800}.city-gacha-status.claimed{border-color:#aac2b1;background:#e9f2e9;color:#3e6752}
 
 /* The scene artwork must fill the complete overlay canvas. */
 .mission-flow .mission-explore>img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center}
